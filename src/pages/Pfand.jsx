@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useSharedPfand } from '../lib/useSharedPfand.js';
 import PfandDialog from '../components/PfandDialog.jsx';
+import PfandCount from '../components/PfandCount.jsx';
 
 // Preise: 2.4 -> "2,40 €"
 export const euro = (v) =>
@@ -59,6 +60,7 @@ export default function Pfand() {
   const { items, error, save, remove, importAll } = useSharedPfand();
   const [query, setQuery] = useState('');
   const [dialog, setDialog] = useState(null); // null | { item }
+  const [counting, setCounting] = useState(false);
   const fileRef = useRef(null);
   const [importMsg, setImportMsg] = useState('');
 
@@ -79,24 +81,29 @@ export default function Pfand() {
 
   const groups = useMemo(() => groupsOf(visible), [visible]);
   const allGroups = useMemo(() => groupsOf(items || []).map((g) => g.name), [items]);
-  // Druck: alle Gruppen auf zwei Tabellen nebeneinander (passt auf ein Blatt)
+  // Druck: Gruppen auf zwei Tabellen nebeneinander verteilen (passt auf ein Blatt).
+  // Notfalls wird eine Gruppe geteilt, rechts steht sie dann mit "(Forts.)".
   const printCols = useMemo(() => {
     const all = groupsOf(items || []);
-    const size = all.map((g) => g.items.length + 1);
-    const total = size.reduce((a, b) => a + b, 0);
-    // Trennstelle so waehlen, dass die laengere Seite moeglichst kurz ist
-    let best = 0;
-    let bestMax = Infinity;
-    let acc = 0;
-    for (let i = 0; i <= all.length; i += 1) {
-      const m = Math.max(acc, total - acc);
-      if (m < bestMax) {
-        bestMax = m;
-        best = i;
+    const total = all.reduce((n, g) => n + g.items.length + 1, 0);
+    const half = Math.ceil(total / 2);
+    const left = [];
+    const right = [];
+    let n = 0;
+    for (const g of all) {
+      const need = 1 + g.items.length;
+      if (!right.length && n + need <= half) {
+        left.push(g);
+        n += need;
+      } else if (!right.length && half - n >= 3) {
+        const k = half - n - 1; // so viele Artikel passen links noch hin
+        left.push({ name: g.name, items: g.items.slice(0, k) });
+        right.push({ name: g.name, cont: true, items: g.items.slice(k) });
+      } else {
+        right.push(g);
       }
-      acc += size[i] || 0;
     }
-    return [all.slice(0, best), all.slice(best)].filter((c) => c.length);
+    return [left, right].filter((c) => c.length);
   }, [items]);
 
   // Karten auf zwei Spalten verteilen (ungefaehr gleich hoch)
@@ -158,7 +165,10 @@ export default function Pfand() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
-          <button type="button" className="btn primary" onClick={() => setDialog({ item: null })}>
+          <button type="button" className="btn primary" onClick={() => setCounting(true)} disabled={!items.length}>
+            Pfand zählen
+          </button>
+          <button type="button" className="btn" onClick={() => setDialog({ item: null })}>
             + Pfand-Artikel
           </button>
           <button type="button" className="btn" onClick={() => window.print()} disabled={!items.length}>
@@ -213,41 +223,75 @@ export default function Pfand() {
       {/* ---------- Druck ---------- */}
       <div className="print-only pf-print">
         <div className="pf-p-head">
-          <strong className="pf-p-title">Pfand</strong>
-          <span className="pf-p-sub">Art.-Nr. und Pfand für volle und leere Kästen</span>
+          <div>
+            <strong className="pf-p-title">Pfand</strong>
+            <span className="pf-p-sub">Anzahl der vollen und leeren Kästen eintragen</span>
+          </div>
+          <div className="pf-p-boxes">
+            <span className="kw">
+              <b>Datum</b>
+              <i />
+            </span>
+            <span className="kw">
+              <b>Name</b>
+              <i />
+            </span>
+          </div>
         </div>
         <div className="pf-p-cols">
           {printCols.map((col, ci) => (
             <table className="pf-table" key={ci}>
+              <colgroup>
+                <col />
+                <col className="pt-gap" />
+                <col className="pt-nr" />
+                <col className="pt-cnt" />
+                <col className="pt-gap" />
+                <col className="pt-nr" />
+                <col className="pt-cnt" />
+              </colgroup>
               <thead>
                 <tr>
-                  <th className="pt-name">Bezeichnung</th>
-                  <th className="pt-menge">Menge</th>
-                  <th className="pt-nr">voll</th>
-                  <th className="pt-eur">€</th>
-                  <th className="pt-nr">leer</th>
-                  <th className="pt-eur">€</th>
+                  <th className="pt-name" rowSpan={2}>Artikel</th>
+                  <th className="pt-gap" rowSpan={2} />
+                  <th className="pt-side voll" colSpan={2}>Voll</th>
+                  <th className="pt-gap" rowSpan={2} />
+                  <th className="pt-side leer" colSpan={2}>Leer</th>
+                </tr>
+                <tr className="pt-sub">
+                  <th className="v">Art.-Nr.</th>
+                  <th className="v">Anzahl</th>
+                  <th className="l">Art.-Nr.</th>
+                  <th className="l">Anzahl</th>
                 </tr>
               </thead>
               {col.map((g) => (
-                <tbody key={g.name} className={'pt-group acc-' + (allGroups.indexOf(g.name) % 5)}>
+                <tbody key={g.name + (g.cont ? '+' : '')} className={'pt-group acc-' + (allGroups.indexOf(g.name) % 5)}>
                   <tr className="pt-band">
-                    <td colSpan={6}>{g.name}</td>
+                    <td colSpan={7}>
+                      <span>{g.cont ? g.name + ' (Forts.)' : g.name}</span>
+                    </td>
                   </tr>
                   {g.items.map((it, i) => {
-                    const single = !it.nrLeer && (it.preisLeer === undefined || it.preisLeer === null);
+                    const single = !it.nrLeer;
                     return (
                       <tr key={it.id} className={'pt-row' + (i % 2 ? ' alt' : '')}>
-                        <td className="pt-name">{it.name}</td>
-                        <td className={'pt-menge' + (it.menge ? '' : ' pt-blank')}>{it.menge || ''}</td>
-                        <td className="pt-nr">{it.nrVoll || ''}</td>
-                        <td className="pt-eur">{euro(it.preisVoll)}</td>
+                        <td className="pt-name">
+                          <div className="pt-nm">
+                            <span className="pt-n">{it.name}</span>
+                            {it.menge && <span className="pt-m">{it.menge}</span>}
+                          </div>
+                        </td>
+                        <td className="pt-gap" />
+                        <td className="pt-nr v">{it.nrVoll || ''}</td>
+                        <td className="pt-cnt v" />
+                        <td className="pt-gap" />
                         {single ? (
                           <td className="pt-none" colSpan={2} />
                         ) : (
                           <>
-                            <td className="pt-nr">{it.nrLeer || ''}</td>
-                            <td className="pt-eur">{euro(it.preisLeer)}</td>
+                            <td className="pt-nr l">{it.nrLeer}</td>
+                            <td className="pt-cnt l" />
                           </>
                         )}
                       </tr>
@@ -260,6 +304,7 @@ export default function Pfand() {
         </div>
       </div>
 
+      {counting && <PfandCount groups={groupsOf(items)} onClose={() => setCounting(false)} />}
       {dialog && (
         <PfandDialog
           initial={dialog.item}
