@@ -2,6 +2,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { useSharedPfand } from '../lib/useSharedPfand.js';
 import PfandDialog from '../components/PfandDialog.jsx';
 import PfandCount from '../components/PfandCount.jsx';
+import Confirm from '../components/Confirm.jsx';
 
 // Preise: 2.4 -> "2,40 €"
 export const euro = (v) =>
@@ -61,6 +62,7 @@ export default function Pfand() {
   const [query, setQuery] = useState('');
   const [dialog, setDialog] = useState(null); // null | { item }
   const [counting, setCounting] = useState(false);
+  const [askDelete, setAskDelete] = useState(null); // id des Artikels, der geloescht werden soll
   const fileRef = useRef(null);
   const [importMsg, setImportMsg] = useState('');
 
@@ -126,9 +128,10 @@ export default function Pfand() {
     save({ ...data, order });
     setDialog(null);
   };
-  const onDelete = (id) => {
-    if (!window.confirm('Diesen Pfand-Artikel wirklich löschen?')) return;
-    remove(id);
+  const onDelete = (id) => setAskDelete(id);
+  const doDelete = () => {
+    remove(askDelete);
+    setAskDelete(null);
     setDialog(null);
   };
 
@@ -304,6 +307,16 @@ export default function Pfand() {
         </div>
       </div>
 
+      {askDelete && (
+        <Confirm
+          title="Pfand-Artikel löschen?"
+          text={(items.find((it) => it.id === askDelete) || {}).name}
+          okLabel="Löschen"
+          danger
+          onOk={doDelete}
+          onCancel={() => setAskDelete(null)}
+        />
+      )}
       {counting && <PfandCount groups={groupsOf(items)} onClose={() => setCounting(false)} />}
       {dialog && (
         <PfandDialog

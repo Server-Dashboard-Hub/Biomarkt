@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useScrollLock } from '../lib/useScrollLock.js';
 import { storage } from '../lib/storage.js';
+import Confirm from './Confirm.jsx';
 
 // Pfand zaehlen (fuers Handy gebaut): je Artikel voll/leer mit − und + oder selbst eintippen.
 // "Fertig" zeigt alle Art.-Nr. mit Anzahl. Die Zaehlung bleibt nur auf diesem Geraet gespeichert,
@@ -12,27 +13,24 @@ const clamp = (n) => Math.max(0, Math.min(999, Math.round(Number(n) || 0)));
 function Stepper({ value, onChange, kind, label }) {
   return (
     <div className={'pc-step ' + kind}>
-      <span className="pc-step-label">{label}</span>
-      <div className="pc-step-row">
-        <button type="button" className="pc-btn" onClick={() => onChange(clamp(value - 1))} disabled={!value} aria-label={`${label} weniger`}>
-          −
-        </button>
-        <input
-          className={'pc-input' + (value ? ' has' : '')}
-          type="number"
-          inputMode="numeric"
-          pattern="[0-9]*"
-          min="0"
-          value={value || ''}
-          placeholder="0"
-          onFocus={(e) => e.target.select()}
-          onChange={(e) => onChange(clamp(e.target.value))}
-          aria-label={`${label} Anzahl`}
-        />
-        <button type="button" className="pc-btn plus" onClick={() => onChange(clamp(value + 1))} aria-label={`${label} mehr`}>
-          +
-        </button>
-      </div>
+      <button type="button" className="pc-btn" onClick={() => onChange(clamp(value - 1))} disabled={!value} aria-label={`${label} weniger`}>
+        −
+      </button>
+      <input
+        className={'pc-input' + (value ? ' has' : '')}
+        type="number"
+        inputMode="numeric"
+        pattern="[0-9]*"
+        min="0"
+        value={value || ''}
+        placeholder="0"
+        onFocus={(e) => e.target.select()}
+        onChange={(e) => onChange(clamp(e.target.value))}
+        aria-label={`${label} Anzahl`}
+      />
+      <button type="button" className="pc-btn plus" onClick={() => onChange(clamp(value + 1))} aria-label={`${label} mehr`}>
+        +
+      </button>
     </div>
   );
 }
@@ -42,6 +40,7 @@ export default function PfandCount({ groups, onClose }) {
   const [counts, setCounts] = useState(() => storage.get(KEY, {}));
   const [done, setDone] = useState(false);
   const [query, setQuery] = useState('');
+  const [ask, setAsk] = useState(false);
 
   useEffect(() => storage.set(KEY, counts), [counts]);
   useEffect(() => {
@@ -97,9 +96,9 @@ export default function PfandCount({ groups, onClose }) {
   const totalLeer = sum(result.leer);
 
   const reset = () => {
-    if (!window.confirm('Alle gezählten Kästen löschen und neu zählen?')) return;
     setCounts({});
     setDone(false);
+    setAsk(false);
   };
 
   return (
@@ -115,7 +114,7 @@ export default function PfandCount({ groups, onClose }) {
           </span>
         </div>
         {done ? (
-          <button type="button" className="pc-reset" onClick={reset}>
+          <button type="button" className="pc-reset" onClick={() => setAsk(true)}>
             Neu zählen
           </button>
         ) : (
@@ -130,7 +129,11 @@ export default function PfandCount({ groups, onClose }) {
           <input className="search pc-search" type="search" placeholder="Suchen: Name oder Art.-Nr." value={query} onChange={(e) => setQuery(e.target.value)} />
           {shown.map((g) => (
             <section key={g.name} className="pc-group">
-              <h3>{g.name}</h3>
+              <div className="pc-ghead">
+                <h3>{g.name}</h3>
+                <span className="v">Voll</span>
+                <span className="l">Leer</span>
+              </div>
               {g.items.map((it) => {
                 const hasLeer = Boolean(it.nrLeer);
                 const active = get(it.id, 'voll') || get(it.id, 'leer');
@@ -140,10 +143,12 @@ export default function PfandCount({ groups, onClose }) {
                       <b>{it.name}</b>
                       {it.menge && <span>{it.menge}</span>}
                     </div>
-                    <div className={'pc-steps' + (hasLeer ? '' : ' one')}>
-                      <Stepper kind="v" label={hasLeer ? `Voll · ${it.nrVoll}` : `Anzahl · ${it.nrVoll}`} value={get(it.id, 'voll')} onChange={(n) => set(it.id, 'voll', n)} />
-                      {hasLeer && <Stepper kind="l" label={`Leer · ${it.nrLeer}`} value={get(it.id, 'leer')} onChange={(n) => set(it.id, 'leer', n)} />}
-                    </div>
+                    <Stepper kind="v" label={it.name + ' voll'} value={get(it.id, 'voll')} onChange={(n) => set(it.id, 'voll', n)} />
+                    {hasLeer ? (
+                      <Stepper kind="l" label={it.name + ' leer'} value={get(it.id, 'leer')} onChange={(n) => set(it.id, 'leer', n)} />
+                    ) : (
+                      <span className="pc-step-none" />
+                    )}
                   </div>
                 );
               })}
@@ -184,6 +189,17 @@ export default function PfandCount({ groups, onClose }) {
               )
           )}
         </div>
+      )}
+
+      {ask && (
+        <Confirm
+          title="Neu zählen?"
+          text="Alle gezählten Kästen auf diesem Handy werden gelöscht."
+          okLabel="Löschen"
+          danger
+          onOk={reset}
+          onCancel={() => setAsk(false)}
+        />
       )}
     </div>
   );

@@ -5,6 +5,7 @@ import Tick from '../components/Tick.jsx';
 import ImportDialog from '../components/ImportDialog.jsx';
 import Barcode from '../components/Barcode.jsx';
 import ItemDialog from '../components/ItemDialog.jsx';
+import Confirm from '../components/Confirm.jsx';
 import PrintDialog from '../components/PrintDialog.jsx';
 import { planPrint } from '../lib/printplan.js';
 import { GROUPS } from '../data/groups.js';
@@ -402,6 +403,7 @@ export default function Baeckerliste() {
 function BaeckerlisteSeite({ items, setItems, error }) {
   const [query, setQuery] = useState('');
   const [dialog, setDialog] = useState(null); // null | { item: Artikel | null }
+  const [askDelete, setAskDelete] = useState(null); // id des Artikels, der geloescht werden soll
   const [scan, setScan] = useState(null); // Artikel fuer die grosse Scan-Ansicht
   const [printOpen, setPrintOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
@@ -428,9 +430,11 @@ function BaeckerlisteSeite({ items, setItems, error }) {
     });
     setDialog(null);
   };
-  const deleteItem = (id) => {
-    if (!window.confirm('Diesen Artikel wirklich löschen?')) return;
+  const deleteItem = (id) => setAskDelete(id);
+  const doDelete = () => {
+    const id = askDelete;
     setItems((prev) => prev.filter((it) => it.id !== id));
+    setAskDelete(null);
     setDialog(null);
   };
   const applyImport = ({ add, change, remove }) => {
@@ -786,6 +790,16 @@ function BaeckerlisteSeite({ items, setItems, error }) {
         </div>
       )}
 
+      {askDelete && (
+        <Confirm
+          title="Artikel löschen?"
+          text={(items.find((it) => it.id === askDelete) || {}).name}
+          okLabel="Löschen"
+          danger
+          onOk={doDelete}
+          onCancel={() => setAskDelete(null)}
+        />
+      )}
       {dialog && <ItemDialog initial={dialog.item} items={items} onSave={saveItem} onDelete={deleteItem} onClose={() => setDialog(null)} onScan={(it) => { setDialog(null); setScan(it); }} />}
     </div>
   );
