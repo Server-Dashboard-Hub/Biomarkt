@@ -39,7 +39,7 @@ function PfandRow({ item, onEdit }) {
   return (
     <div className="pf-row">
       <span className="pf-name">
-        <span className="pf-name-text">{item.name}</span>
+        <span className="pf-name-text">{item.name.replace(/\//g, '/\u200b')}</span>
         {item.menge && <span className="pf-menge">{item.menge}</span>}
       </span>
       {single ? (
@@ -108,17 +108,6 @@ export default function Pfand() {
     return [left, right].filter((c) => c.length);
   }, [items]);
 
-  // Karten auf zwei Spalten verteilen (ungefaehr gleich hoch)
-  const cols = useMemo(() => {
-    const c = [[], []];
-    const h = [0, 0];
-    for (const g of groups) {
-      const i = h[0] <= h[1] ? 0 : 1;
-      c[i].push(g);
-      h[i] += g.items.length + 2;
-    }
-    return c.filter((x) => x.length);
-  }, [groups]);
 
   const onEdit = useCallback((item) => setDialog({ item }), []);
 
@@ -187,24 +176,20 @@ export default function Pfand() {
       </div>
 
       <div className="board no-print">
-        {cols.length > 0 && (
+        {groups.length > 0 && (
           <div className="pf-grid">
-            {cols.map((col, i) => (
-              <div className="b-col" key={i}>
-                {col.map((g) => (
-                  <section key={g.name} className={'b-card pf-card acc-' + (allGroups.indexOf(g.name) % 5)}>
-                    <header className="b-head">
-                      <h3>{g.name}</h3>
-                      <span className="span-count">{g.items.length}</span>
-                    </header>
-                    <div className="pf-list">
-                      {g.items.map((it) => (
-                        <PfandRow key={it.id} item={it} onEdit={onEdit} />
-                      ))}
-                    </div>
-                  </section>
-                ))}
-              </div>
+            {groups.map((g) => (
+              <section key={g.name} className={'b-card pf-card acc-' + (allGroups.indexOf(g.name) % 5)}>
+                <header className="b-head">
+                  <h3>{g.name}</h3>
+                  <span className="span-count">{g.items.length}</span>
+                </header>
+                <div className="pf-list">
+                  {g.items.map((it) => (
+                    <PfandRow key={it.id} item={it} onEdit={onEdit} />
+                  ))}
+                </div>
+              </section>
             ))}
           </div>
         )}

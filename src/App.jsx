@@ -34,9 +34,19 @@ export default function App() {
     <>
       <header className="site-header no-print">
         <div className="site-header-inner">
-          <a className="brand" href="#/" aria-label="Startseite">
-            <span className="brand-mark"><Leaf size={24} /></span>
-          </a>
+          <div className="header-left">
+            <a className="brand" href="#/" aria-label="Startseite">
+              <span className="brand-mark"><Leaf size={24} /></span>
+            </a>
+            {user && route !== '/' && (
+              <a className="back-btn" href="#/" aria-label="Zurück zur Startseite">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M15 5l-7 7 7 7" />
+                </svg>
+                Zurück
+              </a>
+            )}
+          </div>
           <div className="header-tools">
             <ThemeToggle theme={theme} onChange={setTheme} />
             {user && (
