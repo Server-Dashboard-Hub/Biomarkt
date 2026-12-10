@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useScrollLock } from '../lib/useScrollLock.js';
 import { storage } from '../lib/storage.js';
 import Confirm from './Confirm.jsx';
@@ -9,6 +9,32 @@ import Confirm from './Confirm.jsx';
 const KEY = 'pfandCount';
 
 const clamp = (n) => Math.max(0, Math.min(999, Math.round(Number(n) || 0)));
+
+// Name immer einzeilig: ist er zu lang, wird die Schrift so weit verkleinert, bis er passt
+function FitName({ text }) {
+  const ref = useRef(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    const fit = () => {
+      let size = 15;
+      el.style.fontSize = size + 'px';
+      while (el.scrollWidth > el.clientWidth + 0.5 && size > 11) {
+        size -= 0.5;
+        el.style.fontSize = size + 'px';
+      }
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [text]);
+  return (
+    <b ref={ref} className="pc-fit">
+      {text}
+    </b>
+  );
+}
 
 function Stepper({ value, onChange, kind, label }) {
   return (
@@ -128,7 +154,7 @@ export default function PfandCount({ groups, onClose }) {
         <div className="pc-body">
           <input className="search pc-search" type="search" placeholder="Suchen: Name oder Art.-Nr." value={query} onChange={(e) => setQuery(e.target.value)} />
           {shown.map((g) => (
-            <section key={g.name} className="pc-group">
+            <section key={g.name} className={'pc-group acc-' + (groups.findIndex((x) => x.name === g.name) % 5)}>
               <div className="pc-ghead">
                 <h3>{g.name}</h3>
                 <span className="v">Voll</span>
@@ -140,7 +166,7 @@ export default function PfandCount({ groups, onClose }) {
                 return (
                   <div key={it.id} className={'pc-item' + (active ? ' active' : '')}>
                     <div className="pc-name">
-                      <b>{it.name}</b>
+                      <FitName text={it.name} />
                       {it.menge && <span>{it.menge}</span>}
                     </div>
                     <Stepper kind="v" label={it.name + ' voll'} value={get(it.id, 'voll')} onChange={(n) => set(it.id, 'voll', n)} />
